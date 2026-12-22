@@ -1890,6 +1890,17 @@ function renderShopify(){
   poblarProductosVenta();
   el.innerHTML=c.productos.map(p=>`<tr><td>${escH(p.titulo)}</td><td><strong style="${p.stock<=0?'color:#DE4A2B;':''}">${p.stock}</strong></td><td>${fmt(p.precio)}</td></tr>`).join('');
 }
+// Pedidos antiguos de Shopify (ya entregados). Shopify solo entrega los últimos 60 días, así que se cargan una vez.
+function sembrarShopifyHistorico(){
+  const H=[['#1002','2026-09-22','Star Lariat Necklace Black',65000],
+           ['#1003','2026-09-25','Fringe Hobo Bag Olive',490000],
+           ['#1004','2026-11-27','Oval Cut Cowhide Black',480000]];
+  const ventas=getVentas();const have=new Set(ventas.filter(v=>v.shopifyId).map(v=>v.shopifyId));
+  const nuevas=H.filter(h=>!have.has(h[0])).map((h,i)=>({id:Date.now()+i,shopifyId:h[0],producto:h[2],canal:'web',comisionCanal:0,color:'',
+    descripcion:'Pedido web '+h[0],direccion:'',precio:h[3],costo:0,transporte:0,domicilio:0,gastos:0,fecha:h[1],pago:'Wompi',
+    estado:'completada',fixEstado:true}));
+  if(nuevas.length&&!localStorage.getItem('isbe_shop_hist')){localStorage.setItem('isbe_shop_hist','1');setVentas(ventas.concat(nuevas));}
+}
 async function sincronizarShopify(silent){
   if(!SCRIPT_URL)return;
   try{
@@ -1903,8 +1914,6 @@ async function sincronizarShopify(silent){
     (d.pedidos||[]).forEach(o=>{
       if(!o.pagado||o.cancelado||have.has(o.id))return;
       const fecha=new Date(new Date(o.fecha).getTime()-5*3600000).toISOString().slice(0,10);
-      const desde=localStorage.getItem('isbe_shop_desde')||'';
-      if(desde&&fecha<desde)return;
       (o.items||[]).forEach(it=>{
         if(/^prueba$/i.test((it.titulo||'').trim()))return;
         for(let k=0;k<(it.cant||1);k++){
@@ -3016,10 +3025,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!localStorage.getItem('isbe_reset')){
       Object.keys(localStorage).filter(k=>k.startsWith('isbe_')&&k!==SYNC_KEY&&k!=='isbe_auth').forEach(k=>localStorage.removeItem(k));
       localStorage.setItem('isbe_reset','1');
-      localStorage.setItem('isbe_shop_desde','2026-12-20');
       await sincronizarConDrive([]);
     }
     sembrarFeriaDic();
+    sembrarShopifyHistorico();
     // Corrección única: el pedido web #1005 aún no se ha entregado → queda como "Pedido"
     (function(){const vs=getVentas();let ch=false;
       vs.forEach(v=>{if(v.shopifyId==='#1005'&&!v.fixEstado){v.estado='pedido';v.fixEstado=true;ch=true;}});
