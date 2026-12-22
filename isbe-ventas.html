@@ -941,6 +941,18 @@ select.form-control{background-image:url("data:image/svg+xml,%3Csvg xmlns='http:
     <div id="fer-inventario"></div>
   </div>
 
+  <!-- Feria diciembre: gastos y utilidad -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-title">feria diciembre</div>
+    <div class="card-sub" id="fer-dic-sub">gastos y utilidad neta</div>
+    <div class="table-scroll" style="margin-top:8px;">
+      <table>
+        <thead><tr><th>Motivo</th><th style="text-align:right;">Total</th></tr></thead>
+        <tbody id="fer-dic-tabla"></tbody>
+      </table>
+    </div>
+  </div>
+
   <!-- Ventas -->
   <button onclick="abrirNuevaVentaCanal('feria_eva')" class="btn btn-primary" style="width:100%;margin-bottom:14px;">🌸 Registrar venta en feria</button>
   <div class="card">
@@ -2814,21 +2826,37 @@ function renderFeria(){
   renderTopVendidos(ventas.filter(v=>!v.resumen),'fer-top');
   renderInvCanal('feria','fer-inventario','fer-inv-total');
   renderVentasCanal(ventas,'fer-ventas');
+  renderFeriaDic();
 }
 
-// FERIA DICIEMBRE — solo el total de ventas (ingresos) de Feria Eva Christmas
+// FERIA DICIEMBRE — ingresos reales y costos reales (columna "Sueldo Real"); la utilidad se calcula sola
 const FERIA_DIC_VENTAS=35909085;
+const FERIA_DIC_GASTOS=[
+  ['Sueldo Juliana',665000],['Sueldo Silvia',550000],['Montaje Stand',6771000],['Deuda Orlando',8650000],
+  ['Deuda Jacobo',8500000],['Pago Josefina Collares',870000],['Pago Josefina Aretes',180000],
+  ['Pago Josefina Empaques y Tarjetas',360000],['Materiales Collares',400000],['Cueros',3700000],['Redes',700000]];
+const FERIA_DIC_TOTAL_GASTOS=FERIA_DIC_GASTOS.reduce((s,g)=>s+g[1],0);
+function renderFeriaDic(){
+  const el=document.getElementById('fer-dic-tabla');if(!el)return;
+  const util=FERIA_DIC_VENTAS-FERIA_DIC_TOTAL_GASTOS;
+  el.innerHTML=FERIA_DIC_GASTOS.map(g=>`<tr><td>${g[0]}</td><td style="text-align:right;">${fmt(g[1])}</td></tr>`).join('')+
+    `<tr><td><strong>Total gastos</strong></td><td style="text-align:right;"><strong>${fmt(FERIA_DIC_TOTAL_GASTOS)}</strong></td></tr>`+
+    `<tr><td>Total ventas feria</td><td style="text-align:right;">${fmt(FERIA_DIC_VENTAS)}</td></tr>`+
+    `<tr style="background:var(--lima);"><td><strong>Utilidad neta</strong></td><td style="text-align:right;"><strong>${fmt(util)}</strong></td></tr>`;
+  document.getElementById('fer-dic-sub').textContent='gastos '+fmt(FERIA_DIC_TOTAL_GASTOS)+' · utilidad neta '+fmt(util);
+}
 function sembrarFeriaDic(){
   const ventas=getVentas();
   const ex=ventas.find(v=>v.feriaId==='dic-2026');
-  if(ex){ // si ya existía con gastos de una versión anterior, los quita
-    if(ex.gastos||ex.precio!==FERIA_DIC_VENTAS){ex.gastos=0;ex.precio=FERIA_DIC_VENTAS;ex.descripcion='Total ventas feria diciembre (Eva Christmas)';setVentas(ventas);}
+  if(ex){ // corrige la venta si venía de una versión anterior
+    if(ex.gastos!==FERIA_DIC_TOTAL_GASTOS||ex.precio!==FERIA_DIC_VENTAS){
+      ex.gastos=FERIA_DIC_TOTAL_GASTOS;ex.precio=FERIA_DIC_VENTAS;ex.descripcion='Feria diciembre (Eva Christmas): ventas y gastos';setVentas(ventas);}
     return;
   }
   if(localStorage.getItem('isbe_feria_dic'))return;
   ventas.push({id:Date.now(),feriaId:'dic-2026',resumen:true,producto:'Feria diciembre',canal:'feria_eva',comisionCanal:0,color:'',
-    descripcion:'Total ventas feria diciembre (Eva Christmas)',direccion:'',precio:FERIA_DIC_VENTAS,costo:0,transporte:0,domicilio:0,
-    gastos:0,fecha:'2026-12-22',pago:'Otro',estado:'completada'});
+    descripcion:'Feria diciembre (Eva Christmas): ventas y gastos',direccion:'',precio:FERIA_DIC_VENTAS,costo:0,transporte:0,domicilio:0,
+    gastos:FERIA_DIC_TOTAL_GASTOS,fecha:'2026-12-22',pago:'Otro',estado:'completada'});
   localStorage.setItem('isbe_feria_dic','1');
   setVentas(ventas);
 }
