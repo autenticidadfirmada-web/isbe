@@ -361,13 +361,13 @@ select.form-control{background-image:url("data:image/svg+xml,%3Csvg xmlns='http:
   <div class="card">
     <div class="form-group">
       <label class="form-label">Referencia</label>
-      <select id="f-producto" class="form-control">
+      <select id="f-producto" class="form-control" onchange="alSelProducto()">
         <option value="">Selecciona…</option>
         <option>Twin Strap</option><option>Maxi</option><option>Mid</option>
         <option>Oval Cut</option><option>Strap Solo</option><option>Otro</option>
       </select>
     </div>
-    <div class="form-group">
+    <div class="form-group" id="f-color-grp">
       <label class="form-label">Color</label>
       <select id="f-color" class="form-control">
         <option value="">Selecciona…</option>
@@ -720,7 +720,7 @@ select.form-control{background-image:url("data:image/svg+xml,%3Csvg xmlns='http:
     <div class="kpi-card"><div class="kpi-label">Ingresos</div><div class="kpi-value red" id="rep-ing">$0</div><div class="kpi-sub" id="rep-ing-sub">0 ventas</div></div>
     <div class="kpi-card"><div class="kpi-label">Unidades</div><div class="kpi-value" id="rep-und">0</div><div class="kpi-sub" id="rep-und-sub">vendidas</div></div>
     <div class="kpi-card"><div class="kpi-label">Utilidad</div><div class="kpi-value green" id="rep-util">$0</div><div class="kpi-sub" id="rep-util-sub">Margen: 0%</div></div>
-    <div class="kpi-card"><div class="kpi-label">Ticket prom.</div><div class="kpi-value" id="rep-ticket">$0</div><div class="kpi-sub">Por venta</div></div>
+    <div class="kpi-card"><div class="kpi-label">Ticket prom.</div><div class="kpi-value" id="rep-ticket">$0</div><div class="kpi-sub">Por venta, sin feria</div></div>
   </div>
 
   <!-- Comportamiento de ventas -->
@@ -1290,7 +1290,27 @@ function guardarSyncURL(){
 // NAV
 const NAVS={dashboard:'Dashboard',nueva:'Nueva Venta',pedidos:'Pedidos',historial:'Historial',finanzas:'Finanzas',inventario:'Inventario',socios:'Mi cuenta',tareas:'Tareas',reportes:'Reportes',redes:'Redes',feria:'Feria Eva',coleccion:'La Colección'};
 const SUBS={dashboard:'Resumen general de tu negocio',nueva:'Registra una nueva venta',pedidos:'Ventas pendientes de entrega',historial:'Todas las ventas registradas',finanzas:'Inversión y punto de equilibrio',inventario:'Control de stock',socios:'Tu inversión y retiros',tareas:'Plan 25 jun – 25 jul',reportes:'Análisis de ventas y tendencias',redes:'Tracker de contenido e Instagram',feria:'Ventas y top productos de la feria',coleccion:'Consignación y ventas – 30% comisión'};
+// Referencias de "Nueva venta" = productos de la tienda (Shopify); el color ya viene en el nombre
+function poblarProductosVenta(){
+  const sel=document.getElementById('f-producto');if(!sel)return;
+  let c=null;try{c=JSON.parse(localStorage.getItem('isbe_shopify_cache'));}catch(e){}
+  if(!c||!c.productos||!c.productos.length)return;
+  const actual=sel.value;
+  sel.innerHTML='<option value="">Selecciona…</option>'+
+    c.productos.map(p=>`<option value="${escH(p.titulo)}" data-precio="${p.precio||0}">${escH(p.titulo)}</option>`).join('')+
+    '<option value="Otro">Otro</option>';
+  if(actual)sel.value=actual;
+  const g=document.getElementById('f-color-grp');if(g)g.style.display='none';
+}
+function alSelProducto(){
+  const sel=document.getElementById('f-producto');
+  const op=sel.options[sel.selectedIndex];
+  const pr=op&&op.dataset?parseInt(op.dataset.precio):0;
+  const inp=document.getElementById('f-precio');
+  if(pr&&inp&&!inp.value)inp.value=pr;
+}
 function navTo(id){
+  if(id==='nueva')poblarProductosVenta();
   Object.keys(NAVS).forEach(k=>{
     document.getElementById('sec-'+k).classList.toggle('active',k===id);
   });
@@ -1806,6 +1826,7 @@ function renderShopify(){
   const hora=new Date(c.ts).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const und=c.productos.reduce((s,p)=>s+(p.stock||0),0);
   document.getElementById('shop-estado').textContent='casaisbe.com · '+c.productos.length+' productos · '+und+' und · '+hora;
+  poblarProductosVenta();
   el.innerHTML=c.productos.map(p=>`<tr><td>${escH(p.titulo)}</td><td><strong style="${p.stock<=0?'color:#DE4A2B;':''}">${p.stock}</strong></td><td>${fmt(p.precio)}</td></tr>`).join('');
 }
 async function sincronizarShopify(silent){
@@ -1948,7 +1969,9 @@ function renderReportes(){
   const costo=filtered.reduce((s,v)=>s+(v.costo||0)+(v.transporte||0)+(v.gastos||0),0);
   const util=ing-costo;
   const margen=ing?Math.round(util/ing*100):0;
-  const ticket=filtered.length?Math.round(ing/filtered.length):0;
+  // Ticket promedio: sin las ventas de feria (solo web y ventas normales)
+  const sinFeria=filtered.filter(v=>v.canal!=='feria_eva');
+  const ticket=sinFeria.length?Math.round(sinFeria.reduce((s,v)=>s+ingresoNeto(v),0)/sinFeria.length):0;
   document.getElementById('rep-ing').textContent=fmt(ing);
   document.getElementById('rep-und').textContent=filtered.length;
   document.getElementById('rep-util').textContent=fmt(util);
