@@ -566,6 +566,21 @@ select.form-control{background-image:url("data:image/svg+xml,%3Csvg xmlns='http:
       <div class="kpi-sub">a costo unitario</div>
     </div>
   </div>
+  <div class="card" style="margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <div>
+        <div class="card-title">tienda web</div>
+        <div class="card-sub" id="shop-estado">casaisbe.com · sin sincronizar</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="sincronizarShopify(false)">↻ Actualizar</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Producto</th><th>Stock</th><th>Precio</th></tr></thead>
+        <tbody id="shop-tabla"><tr><td colspan="3" style="color:#8a8a85;">Pulsa actualizar para traer los productos de la tienda.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
   <div class="inv-grid" id="inv-cards"></div>
   <div class="table-scroll">
     <table>
@@ -1738,6 +1753,58 @@ function guardarInventario(){
   setInventario(inv);closeInvModal();renderInventario();showToast('✓ Guardado','ok');
 }
 
+// SHOPIFY (casaisbe.com) — productos, stock y pedidos vía Apps Script
+const SHOP_KEY='isbe_shopify_cache';
+function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function shopifyFetch(){
+  return new Promise((res,rej)=>{
+    const cb='isbe_sh_'+Date.now();
+    const s=document.createElement('script');
+    const clean=()=>{delete window[cb];try{document.body.removeChild(s);}catch(e){}};
+    window[cb]=d=>{clean();res(d);};
+    s.onerror=()=>{clean();rej(new Error('Sin conexión'));};
+    s.src=SCRIPT_URL+'?shopify=1&callback='+cb+'&t='+Date.now();
+    document.body.appendChild(s);
+    setTimeout(()=>{if(window[cb]){clean();rej(new Error('Tiempo agotado'));}},25000);
+  });
+}
+function renderShopify(){
+  let c=null;try{c=JSON.parse(localStorage.getItem(SHOP_KEY));}catch(e){}
+  const el=document.getElementById('shop-tabla');if(!el)return;
+  if(!c||!c.productos){return;}
+  const hora=new Date(c.ts).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const und=c.productos.reduce((s,p)=>s+(p.stock||0),0);
+  document.getElementById('shop-estado').textContent='casaisbe.com · '+c.productos.length+' productos · '+und+' und · '+hora;
+  el.innerHTML=c.productos.map(p=>`<tr><td>${escH(p.titulo)}</td><td><strong style="${p.stock<=0?'color:#DE4A2B;':''}">${p.stock}</strong></td><td>${fmt(p.precio)}</td></tr>`).join('');
+}
+async function sincronizarShopify(silent){
+  if(!SCRIPT_URL)return;
+  try{
+    const d=await shopifyFetch();
+    if(!d||d.error||!d.productos){if(!silent)showToast('Shopify no respondió','err');return;}
+    localStorage.setItem(SHOP_KEY,JSON.stringify({productos:d.productos,ts:Date.now()}));
+    // Importar pedidos pagados que aún no están en las ventas
+    const ventas=getVentas();
+    const have=new Set(ventas.filter(v=>v.shopifyId).map(v=>v.shopifyId));
+    const nuevas=[];
+    (d.pedidos||[]).forEach(o=>{
+      if(!o.pagado||o.cancelado||have.has(o.id))return;
+      const fecha=new Date(new Date(o.fecha).getTime()-5*3600000).toISOString().slice(0,10);
+      (o.items||[]).forEach(it=>{
+        if(/^prueba$/i.test((it.titulo||'').trim()))return;
+        for(let k=0;k<(it.cant||1);k++){
+          nuevas.push({id:Date.now()+nuevas.length,shopifyId:o.id,producto:it.titulo,canal:'web',comisionCanal:0,color:'',
+            descripcion:'Pedido web '+o.id,direccion:'',precio:it.precio,costo:0,transporte:0,domicilio:0,gastos:0,
+            fecha,pago:'Wompi',estado:'completada'});
+        }
+      });
+    });
+    if(nuevas.length){setVentas(ventas.concat(nuevas));renderDashboard();showToast('✓ '+nuevas.length+' venta(s) nueva(s) de la tienda web','ok');}
+    else if(!silent)showToast('✓ Tienda al día','ok');
+    renderShopify();
+  }catch(e){if(!silent)showToast('Error: '+e.message,'err');}
+}
+
 // MI CUENTA
 const RESERVA=1000000;
 function renderSocios(){
@@ -2795,6 +2862,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   renderDashboard();
   cargarDesdeDrive().then(()=>{
     renderDashboard();populateAños();renderFinanzas();renderInventario();renderSocios();
+    renderShopify();sincronizarShopify(true);
   });
 });
 </script>
