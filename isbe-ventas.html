@@ -1811,7 +1811,7 @@ async function sincronizarShopify(silent){
         for(let k=0;k<(it.cant||1);k++){
           nuevas.push({id:Date.now()+nuevas.length,shopifyId:o.id,producto:it.titulo,canal:'web',comisionCanal:0,color:'',
             descripcion:'Pedido web '+o.id,direccion:'',precio:it.precio,costo:0,transporte:0,domicilio:0,gastos:0,
-            fecha,pago:'Wompi',estado:'completada'});
+            fecha,pago:'Wompi',estado:'pedido',fixEstado:true});
         }
       });
     });
@@ -2918,6 +2918,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       await sincronizarConDrive([]);
     }
     sembrarFeriaDic();
+    // Corrección única: el pedido web #1005 aún no se ha entregado → queda como "Pedido"
+    (function(){const vs=getVentas();let ch=false;
+      vs.forEach(v=>{if(v.shopifyId==='#1005'&&!v.fixEstado){v.estado='pedido';v.fixEstado=true;ch=true;}});
+      if(ch)setVentas(vs);})();
     renderDashboard();populateAños();renderFinanzas();renderInventario();renderSocios();
     renderShopify();sincronizarShopify(true);
   });
