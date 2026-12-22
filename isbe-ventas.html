@@ -1232,7 +1232,7 @@ async function sincronizarConDrive(ventas){
   if(!SCRIPT_URL){setSyncStatus('off','Local');return;}
   setSyncStatus('syncing','Sincronizando…');
   try{
-    const payload=[{__meta__:true,finanzas:getFinanzas(),inventario:getInventario(),socios:getSocios()},...ventas];
+    const payload=[{__meta__:true,finanzas:getFinanzas(),inventario:getInventario(),socios:getSocios(),reset:localStorage.getItem('isbe_reset')?1:0,shopDesde:localStorage.getItem('isbe_shop_desde')||''},...ventas];
     await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify(payload),redirect:'follow',credentials:'omit',mode:'no-cors'});
     setSyncStatus('ok','Sincronizado · '+ventas.length+' ventas');
   }catch(e){setSyncStatus('error','Sin conexión');}
@@ -1252,6 +1252,8 @@ async function cargarDesdeDrive(){
           if(meta.finanzas) localStorage.setItem(FIN_KEY,JSON.stringify(meta.finanzas));
           if(meta.inventario) localStorage.setItem(INV_KEY,JSON.stringify(meta.inventario));
           if(meta.socios) localStorage.setItem(SOC_KEY,JSON.stringify(meta.socios));
+          if(meta.reset) localStorage.setItem('isbe_reset','1');
+          if(meta.shopDesde) localStorage.setItem('isbe_shop_desde',meta.shopDesde);
         }
         const ventas=all.filter(r=>!r.__meta__);
         if(ventas.length>0){ localStorage.setItem(KEY,JSON.stringify(ventas)); setSyncStatus('ok','Sincronizado · '+ventas.length+' ventas'); }
@@ -1790,6 +1792,8 @@ async function sincronizarShopify(silent){
     (d.pedidos||[]).forEach(o=>{
       if(!o.pagado||o.cancelado||have.has(o.id))return;
       const fecha=new Date(new Date(o.fecha).getTime()-5*3600000).toISOString().slice(0,10);
+      const desde=localStorage.getItem('isbe_shop_desde')||'';
+      if(desde&&fecha<desde)return;
       (o.items||[]).forEach(it=>{
         if(/^prueba$/i.test((it.titulo||'').trim()))return;
         for(let k=0;k<(it.cant||1);k++){
@@ -2860,7 +2864,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('f-fecha').value=fechaHoy();
   populateAños();
   renderDashboard();
-  cargarDesdeDrive().then(()=>{
+  cargarDesdeDrive().then(async()=>{
+    // Reinicio único (22 dic 2026): borra todo y deja solo datos de Shopify desde el 20 dic
+    if(!localStorage.getItem('isbe_reset')){
+      Object.keys(localStorage).filter(k=>k.startsWith('isbe_')&&k!==SYNC_KEY).forEach(k=>localStorage.removeItem(k));
+      localStorage.setItem('isbe_reset','1');
+      localStorage.setItem('isbe_shop_desde','2026-12-20');
+      await sincronizarConDrive([]);
+    }
     renderDashboard();populateAños();renderFinanzas();renderInventario();renderSocios();
     renderShopify();sincronizarShopify(true);
   });
