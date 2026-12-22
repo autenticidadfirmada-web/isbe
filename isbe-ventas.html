@@ -2811,9 +2811,26 @@ function renderFeria(){
   document.getElementById('fer-total').textContent=ventas.length;
   document.getElementById('fer-ing').textContent=fmt(ing);
   document.getElementById('fer-util').textContent=fmt(ing-costo);
-  renderTopVendidos(ventas,'fer-top');
+  renderTopVendidos(ventas.filter(v=>!v.resumen),'fer-top');
   renderInvCanal('feria','fer-inventario','fer-inv-total');
   renderVentasCanal(ventas,'fer-ventas');
+}
+
+// FERIA DICIEMBRE — solo el total de ventas (ingresos) de Feria Eva Christmas
+const FERIA_DIC_VENTAS=35909085;
+function sembrarFeriaDic(){
+  const ventas=getVentas();
+  const ex=ventas.find(v=>v.feriaId==='dic-2026');
+  if(ex){ // si ya existía con gastos de una versión anterior, los quita
+    if(ex.gastos||ex.precio!==FERIA_DIC_VENTAS){ex.gastos=0;ex.precio=FERIA_DIC_VENTAS;ex.descripcion='Total ventas feria diciembre (Eva Christmas)';setVentas(ventas);}
+    return;
+  }
+  if(localStorage.getItem('isbe_feria_dic'))return;
+  ventas.push({id:Date.now(),feriaId:'dic-2026',resumen:true,producto:'Feria diciembre',canal:'feria_eva',comisionCanal:0,color:'',
+    descripcion:'Total ventas feria diciembre (Eva Christmas)',direccion:'',precio:FERIA_DIC_VENTAS,costo:0,transporte:0,domicilio:0,
+    gastos:0,fecha:'2026-12-22',pago:'Otro',estado:'completada'});
+  localStorage.setItem('isbe_feria_dic','1');
+  setVentas(ventas);
 }
 
 function renderColeccion(){
@@ -2872,6 +2889,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       localStorage.setItem('isbe_shop_desde','2026-12-20');
       await sincronizarConDrive([]);
     }
+    sembrarFeriaDic();
     renderDashboard();populateAños();renderFinanzas();renderInventario();renderSocios();
     renderShopify();sincronizarShopify(true);
   });
