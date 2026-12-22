@@ -2829,12 +2829,12 @@ function renderFeria(){
   renderFeriaDic();
 }
 
-// FERIA DICIEMBRE — ingresos reales y costos reales (columna "Sueldo Real"); la utilidad se calcula sola
+// FERIA DICIEMBRE — ingresos y costos totales reales (columna TOTAL de la hoja, con redes = $32.579.000); la utilidad se calcula sola
 const FERIA_DIC_VENTAS=35909085;
 const FERIA_DIC_GASTOS=[
-  ['Sueldo Juliana',665000],['Sueldo Silvia',550000],['Montaje Stand',6771000],['Deuda Orlando',8650000],
+  ['Sueldo Juliana',425000],['Sueldo Silvia',350000],['Montaje Stand',3900000],['Deuda Orlando',13150000],
   ['Deuda Jacobo',8500000],['Pago Josefina Collares',870000],['Pago Josefina Aretes',180000],
-  ['Pago Josefina Empaques y Tarjetas',360000],['Materiales Collares',400000],['Cueros',3700000],['Redes',700000]];
+  ['Pago Josefina Empaques y Tarjetas',404000],['Materiales Collares',400000],['Cueros',3700000],['Redes',700000]];
 const FERIA_DIC_TOTAL_GASTOS=FERIA_DIC_GASTOS.reduce((s,g)=>s+g[1],0);
 function renderFeriaDic(){
   const el=document.getElementById('fer-dic-tabla');if(!el)return;
